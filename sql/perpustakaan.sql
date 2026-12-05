@@ -189,18 +189,18 @@ INSERT INTO buku (id, kode, isbn, judul, penulis, penerbit, tahun_terbit, katego
 
 -- 4. Anggota (8 mahasiswa: 7 aktif, 1 nonaktif)
 INSERT INTO anggota (id, nomor_anggota, nama, email, telepon, prodi, status) VALUES
-(1, '531422001', 'Rina Wijaya', 'rina.wijaya@mahasiswa.ung.ac.id', '085240110001', 'Sistem Informasi', 'aktif'),
-(2, '531422002', 'Doni Kurniawan', 'doni.kurniawan@mahasiswa.ung.ac.id', '085240110002', 'Sistem Informasi', 'aktif'),
+(1, '531422001', 'Rina Wijaya', 'rina.wijaya@mahasiswa.ung.ac.id', '085240110001', 'Teknologi Rekayasa Perangkat Lunak', 'aktif'),
+(2, '531422002', 'Doni Kurniawan', 'doni.kurniawan@mahasiswa.ung.ac.id', '085240110002', 'Teknologi Rekayasa Perangkat Lunak', 'aktif'),
 (3, '531422003', 'Nadia Putri Lamusu', 'nadia.lamusu@mahasiswa.ung.ac.id', '085240110003', 'Teknik Informatika', 'aktif'),
-(4, '531422004', 'Fajar Ramadhan Mohi', 'fajar.mohi@mahasiswa.ung.ac.id', '085240110004', 'Sistem Informasi', 'aktif'),
+(4, '531422004', 'Fajar Ramadhan Mohi', 'fajar.mohi@mahasiswa.ung.ac.id', '085240110004', 'Teknologi Rekayasa Perangkat Lunak', 'aktif'),
 (5, '531422005', 'Aulia Rahman Gobel', 'aulia.gobel@mahasiswa.ung.ac.id', '085240110005', 'Pendidikan Teknologi Informasi', 'aktif'),
 (6, '531422006', 'Salsa Nabila Yunus', 'salsa.yunus@mahasiswa.ung.ac.id', '085240110006', 'Teknik Informatika', 'aktif'),
-(7, '531422007', 'Rizky Pratama Daud', 'rizky.daud@mahasiswa.ung.ac.id', '085240110007', 'Sistem Informasi', 'aktif'),
-(8, '531421099', 'Ilham Saputra (Alumni)', 'ilham.saputra@mahasiswa.ung.ac.id', '085240110099', 'Sistem Informasi', 'nonaktif');
+(7, '531422007', 'Rizky Pratama Daud', 'rizky.daud@mahasiswa.ung.ac.id', '085240110007', 'Teknologi Rekayasa Perangkat Lunak', 'aktif'),
+(8, '531421099', 'Ilham Saputra (Alumni)', 'ilham.saputra@mahasiswa.ung.ac.id', '085240110099', 'Teknologi Rekayasa Perangkat Lunak', 'nonaktif');
 
 -- 5. Pengaturan Default (Sesuai PRD FR-08 & DESIGN.md)
 INSERT INTO pengaturan (kunci, nilai) VALUES
-('nama_perpustakaan', 'Ruang Baca Program Studi Sistem Informasi UNG'),
+('nama_perpustakaan', 'Ruang Baca Program Studi Teknologi Rekayasa Perangkat Lunak UNG'),
 ('alamat_perpustakaan', 'Jl. Prof. Dr. Ing. B. J. Habibie, Tilongkabila, Bone Bolango, Gorontalo'),
 ('kepala_perpustakaan', 'Dr. Moh. Hidayat Koniyo, S.T., M.Kom.'),
 ('lama_pinjam_hari', '7'),
