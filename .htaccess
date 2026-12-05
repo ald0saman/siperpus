@@ -9,5 +9,5 @@ Options -Indexes
     RewriteEngine On
 
     # Blokir akses langsung ke folder non-publik jika root proyek berada di web root
-    RewriteRule ^(config|includes|reports|sql|vendor|\.git)(/.*)?$ - [F,L]
+    RewriteRule ^(config|includes|reports|sql|tests|vendor|\.git)(/.*)?$ - [F,L]
 </IfModule>

@@ -65,7 +65,7 @@ PRD ini mendefinisikan **apa** yang dibangun, **untuk siapa**, dan **kenapa** it
 - **FR-05 (Manajemen Anggota & Kartu PDF)**: CRUD anggota (`nomor_anggota`, `nama`, `email`, `telepon`, `prodi`, `status`), riwayat peminjaman anggota, dan cetak Kartu Anggota PDF.
 - **FR-06 (Sirkulasi Multi-Buku & Denda)**: Peminjaman multi-buku (`peminjaman` + `detail_peminjaman`) secara atomik, cetak Struk Peminjaman PDF, perpanjangan jatuh tempo, pengembalian per item/sekaligus, perhitungan denda keterlambatan otomatis, serta pencatatan kondisi buku (`baik`, `rusak`, `hilang`) beserta nominal denda kondisi.
 - **FR-07 (Laporan Periodik & Export PDF)**: Pratinjau web dan unduh PDF untuk Laporan Harian, Laporan Bulanan, dan Laporan Tahunan dengan kop dinamis dan blok tanda tangan.
-- **FR-08 (Pengaturan Dinamis & Manajemen Petugas — Admin)**: Pengelolaan akun petugas dan konfigurasi aturan perpustakaan (nama instansi, alamat, kepala perpustakaan, lama pinjam, maksimal buku, tarif denda keterlambatan, denda default rusak/hilang, batas perpanjangan).
+- **FR-08 (Pengaturan Dinamis & Manajemen Petugas — Admin)**: Pengelolaan akun petugas dan konfigurasi aturan perpustakaan (nama instansi, alamat, kepala perpustakaan, lama pinjam `7 hari`, maksimal buku `3`, tarif denda keterlambatan `Rp 1.000/hari`, denda default rusak `Rp 25.000`, denda default hilang `Rp 75.000`, batas perpanjangan `1x`).
 - **FR-09 (Audit Log)**: Pencatatan otomatis aktivitas petugas/admin (aktor, jenis aksi, entitas, ringkasan, waktu, IP) dengan halaman peninjauan dan filter untuk Admin.
 - **FR-10 (Kesiapan Deploy)**: Konfigurasi berbasis `.env`, proteksi `.htaccess`, mode error `local`/`production`, dan skrip/panduan backup database (`mysqldump`).
 - **Catatan Batasan Teknis MVP**: Dibangun menggunakan PHP 8.3 Native + PDO + MySQL (tanpa framework backend berat), tampilan menggunakan Bootstrap 5.3 + Bootstrap Icons (tanpa emoji), PDF menggunakan Dompdf.
@@ -95,6 +95,7 @@ PRD ini mendefinisikan **apa** yang dibangun, **untuk siapa**, dan **kenapa** it
   - `2026-12-05`: Finalisasi `PRD.md` v1.0 berdasarkan riset kompetitor, `PRD_TEMPLATE.md`, keputusan multi-buku + denda rusak/hilang, Audit Log, aturan tanpa emoji (Bootstrap Icons), dan standar siap-deploy.
   - `2026-12-05`: Konfirmasi ketersediaan `composer`, `php` 8.3, `mysql`, dan `mysqldump` di lingkungan lokal; finalisasi `AGENTS.md` (konvensi PSR-12, perintah lint/test/backup, dan batasan teknis) sebagai panduan implementasi.
   - `2026-12-05`: Finalisasi `DESIGN.md` dengan arah visual Editorial Archival Utility berbasis palet merah marun identitas UNG (`#7B112C`), tipografi Source Serif 4 + IBM Plex Sans/Mono, dan standar WCAG 2.2 AA.
+  - `2026-12-05`: Pre-flight audit selesai — mengunci nominal default denda (`Rp 1.000/hari` terlambat, `Rp 25.000` rusak, `Rp 75.000` hilang), menyinkronkan folder `tests/` di `AGENTS.md` & `.htaccess`, serta mengonfirmasi ekstensi PHP (`dom`, `gd`, `mbstring`, `xml`, `zip`, `intl`, `pdo_mysql`) siap untuk Dompdf.
 
 ---
 

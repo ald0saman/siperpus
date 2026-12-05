@@ -17,6 +17,7 @@ perpustakaan_web/
 │   └── .htaccess         # Nonaktifkan directory listing & keamanan dasar public
 ├── reports/              # Template HTML/CSS PDF untuk Dompdf (laporan, kartu, struk)
 ├── sql/                  # Skema database relasional & seeder data awal
+├── tests/                # Skrip verifikasi regression & E2E (verify.sh; diblokir di .htaccess)
 └── vendor/               # Dependency Composer (Dompdf; jangan di-commit)
 ```
 

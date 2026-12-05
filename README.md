@@ -51,7 +51,7 @@ Aplikasi web Sistem Informasi Perpustakaan berbasis **PHP 8.3 Native + PDO + MyS
 ## Panduan Deployment (Produksi)
 
 1. Unggah proyek ke hosting/VPS (jangan unggah `.env` lokal).
-2. Arahkan `DocumentRoot` ke folder `public/` (jika menggunakan shared hosting tanpa akses DocumentRoot, file `.htaccess` di root proyek sudah memblokir akses langsung ke `.env`, `config/`, `includes/`, `reports/`, `sql/`, dan `vendor/`).
+2. Arahkan `DocumentRoot` ke folder `public/` (sangat disarankan agar `.env` dan folder non-publik berada di luar web root). Jika menggunakan shared hosting tanpa akses DocumentRoot, pastikan `AllowOverride All` dan `mod_rewrite` aktif agar file `.htaccess` di root proyek memblokir akses langsung ke `.env`, `config/`, `includes/`, `reports/`, `sql/`, `tests/`, dan `vendor/`.
 3. Buat file `.env` baru di server dengan `APP_ENV=production` dan kredensial database produksi.
 4. Impor `sql/perpustakaan.sql` ke database produksi, lalu segera ubah password akun default admin/petugas.
 5. Aktifkan HTTPS (SSL) dan jadwalkan backup database harian:
