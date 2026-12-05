@@ -472,7 +472,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="angProdi" class="form-label">Program Studi</label>
-                            <input type="text" id="angProdi" name="prodi" class="form-control" required maxlength="100" placeholder="Sistem Informasi">
+                            <input type="text" id="angProdi" name="prodi" class="form-control" required maxlength="100" placeholder="Teknologi Rekayasa Perangkat Lunak">
                         </div>
                         <div class="col-12 col-md-6">
                             <label for="angTelepon" class="form-label">Telepon</label>

@@ -12,7 +12,7 @@ require_once __DIR__ . '/init.php';
 function default_settings(): array
 {
     return [
-        'nama_perpustakaan'    => 'Ruang Baca Program Studi Sistem Informasi UNG',
+        'nama_perpustakaan'    => 'Ruang Baca Program Studi Teknologi Rekayasa Perangkat Lunak UNG',
         'alamat_perpustakaan'  => 'Jl. Prof. Dr. Ing. B. J. Habibie, Tilongkabila, Bone Bolango, Gorontalo',
         'kepala_perpustakaan'  => 'Dr. Moh. Hidayat Koniyo, S.T., M.Kom.',
         'lama_pinjam_hari'     => '7',
