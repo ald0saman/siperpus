@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.env.*
+/vendor/
+/tests/
+/sql/
+backup_*.sql
+*.log
+PRD.md
+DESIGN.md
+AGENTS.md
+README.md
+CHANGELOG.md
+.vscode
+.idea
