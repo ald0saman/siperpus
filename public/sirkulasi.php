@@ -8,10 +8,14 @@ require_once __DIR__ . '/../includes/settings.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/../includes/ui_components.php';
 
-$currentUser    = require_login($pdo);
-$settings       = get_all_settings($pdo);
-$lamaPinjamHari = max(1, (int) ($settings['lama_pinjam_hari'] ?? 7));
-$maxPinjamBuku  = max(1, (int) ($settings['max_pinjam_buku'] ?? 3));
+$currentUser        = require_login($pdo);
+$settings           = get_all_settings($pdo);
+$lamaPinjamHari     = max(1, (int) ($settings['lama_pinjam_hari'] ?? 7));
+$maxPinjamBuku      = max(1, (int) ($settings['max_pinjam_buku'] ?? 3));
+$maxPerpanjangan    = max(0, (int) ($settings['max_perpanjangan'] ?? 1));
+$dendaPerHari       = max(0, (int) ($settings['denda_per_hari'] ?? 1000));
+$dendaRusakDefault  = max(0, (int) ($settings['denda_rusak_default'] ?? 25000));
+$dendaHilangDefault = max(0, (int) ($settings['denda_hilang_default'] ?? 75000));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_valid_csrf();
@@ -183,6 +187,193 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['_last_trx_id']   = $peminjamanId;
         $_SESSION['_last_trx_kode'] = $kodeTransaksi;
         set_flash('success', 'Transaksi ' . $kodeTransaksi . ' berhasil dicatat (' . $jumlahBuku . ' buku).');
+        redirect_to('sirkulasi.php');
+    }
+
+    if ($action === 'perpanjang') {
+        $detailId = filter_var($_POST['detail_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['default' => 0, 'min_range' => 1]]);
+        if ($detailId <= 0) {
+            set_flash('error', 'Item peminjaman tidak valid.');
+            redirect_to('sirkulasi.php');
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT dp.id, dp.peminjaman_id, dp.tanggal_jatuh_tempo, dp.jumlah_perpanjangan, dp.status,
+                        DATEDIFF(CURDATE(), dp.tanggal_jatuh_tempo) AS hari_terlambat,
+                        p.kode_transaksi, b.kode AS buku_kode, b.judul AS buku_judul
+                 FROM detail_peminjaman dp
+                 INNER JOIN peminjaman p ON p.id = dp.peminjaman_id
+                 INNER JOIN buku b ON b.id = dp.buku_id
+                 WHERE dp.id = :id
+                 FOR UPDATE'
+            );
+            $stmt->execute(['id' => $detailId]);
+            $item = $stmt->fetch();
+
+            if (!$item || $item['status'] !== 'dipinjam') {
+                $pdo->rollBack();
+                set_flash('error', 'Perpanjangan ditolak: item peminjaman tidak ditemukan atau sudah dikembalikan.');
+                redirect_to('sirkulasi.php');
+            }
+
+            if ((int) $item['hari_terlambat'] > 0) {
+                $pdo->rollBack();
+                set_flash('error', 'Perpanjangan ditolak: buku sudah melewati tanggal jatuh tempo.');
+                redirect_to('sirkulasi.php');
+            }
+
+            if ((int) $item['jumlah_perpanjangan'] >= $maxPerpanjangan) {
+                $pdo->rollBack();
+                set_flash('error', 'Perpanjangan ditolak: batas maksimal perpanjangan (' . $maxPerpanjangan . 'x) sudah tercapai.');
+                redirect_to('sirkulasi.php');
+            }
+
+            $jatuhTempoBaru = date('Y-m-d', strtotime((string) $item['tanggal_jatuh_tempo'] . ' +' . $lamaPinjamHari . ' days'));
+            $upd = $pdo->prepare(
+                'UPDATE detail_peminjaman
+                 SET tanggal_jatuh_tempo = :jatuh_tempo,
+                     jumlah_perpanjangan = jumlah_perpanjangan + 1
+                 WHERE id = :id'
+            );
+            $upd->execute([
+                'jatuh_tempo' => $jatuhTempoBaru,
+                'id'          => $detailId,
+            ]);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Gagal perpanjang peminjaman: ' . $e->getMessage());
+            set_flash('error', 'Gagal memproses perpanjangan. Silakan coba lagi.');
+            redirect_to('sirkulasi.php');
+        }
+
+        log_audit(
+            $pdo,
+            'EXTEND',
+            'detail_peminjaman',
+            $detailId,
+            'Memperpanjang ' . $item['kode_transaksi'] . ' (' . $item['buku_kode'] . ') hingga ' . $jatuhTempoBaru,
+            $currentUser['id']
+        );
+        set_flash('success', 'Jatuh tempo buku "' . $item['buku_judul'] . '" diperpanjang hingga ' . format_tanggal_id($jatuhTempoBaru) . '.');
+        redirect_to('sirkulasi.php');
+    }
+
+    if ($action === 'kembali') {
+        $detailId = filter_var($_POST['detail_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['default' => 0, 'min_range' => 1]]);
+        $kondisi  = (string) ($_POST['kondisi_kembali'] ?? 'baik');
+
+        if ($detailId <= 0 || !in_array($kondisi, ['baik', 'rusak', 'hilang'], true)) {
+            set_flash('error', 'Data pengembalian tidak valid.');
+            redirect_to('sirkulasi.php');
+        }
+
+        $dendaKondisi = 0;
+        if ($kondisi === 'rusak' || $kondisi === 'hilang') {
+            $rawDenda = trim((string) ($_POST['denda_kondisi'] ?? ''));
+            if ($rawDenda === '') {
+                $dendaKondisi = $kondisi === 'hilang' ? $dendaHilangDefault : $dendaRusakDefault;
+            } else {
+                $parsedDenda = filter_var($rawDenda, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                if ($parsedDenda === false) {
+                    set_flash('error', 'Nominal denda kondisi tidak boleh negatif atau tidak valid.');
+                    redirect_to('sirkulasi.php');
+                }
+                $dendaKondisi = $parsedDenda;
+            }
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $stmt = $pdo->prepare(
+                'SELECT dp.id, dp.peminjaman_id, dp.buku_id, dp.tanggal_jatuh_tempo, dp.status,
+                        DATEDIFF(CURDATE(), dp.tanggal_jatuh_tempo) AS hari_terlambat,
+                        p.kode_transaksi, b.kode AS buku_kode, b.judul AS buku_judul
+                 FROM detail_peminjaman dp
+                 INNER JOIN peminjaman p ON p.id = dp.peminjaman_id
+                 INNER JOIN buku b ON b.id = dp.buku_id
+                 WHERE dp.id = :id
+                 FOR UPDATE'
+            );
+            $stmt->execute(['id' => $detailId]);
+            $item = $stmt->fetch();
+
+            if (!$item || $item['status'] !== 'dipinjam') {
+                $pdo->rollBack();
+                set_flash('error', 'Pengembalian ditolak: item tidak ditemukan atau sudah dikembalikan.');
+                redirect_to('sirkulasi.php');
+            }
+
+            // Kunci header transaksi dan baris buku untuk menjaga konsistensi stok dan status header
+            $pdo->prepare('SELECT id FROM peminjaman WHERE id = :pid FOR UPDATE')->execute(['pid' => (int) $item['peminjaman_id']]);
+            $pdo->prepare('SELECT id FROM buku WHERE id = :bid FOR UPDATE')->execute(['bid' => (int) $item['buku_id']]);
+
+            // Hitung denda keterlambatan di server (tidak mempercayai perhitungan sisi client)
+            $hariTerlambat  = max(0, (int) $item['hari_terlambat']);
+            $dendaTerlambat = $hariTerlambat * $dendaPerHari;
+            $totalDenda     = $dendaTerlambat + $dendaKondisi;
+
+            $updDetail = $pdo->prepare(
+                "UPDATE detail_peminjaman
+                 SET tanggal_kembali = CURDATE(),
+                     kondisi_kembali = :kondisi,
+                     denda_terlambat = :denda_terlambat,
+                     denda_kondisi = :denda_kondisi,
+                     total_denda = :total_denda,
+                     status = 'kembali'
+                 WHERE id = :id"
+            );
+            $updDetail->execute([
+                'kondisi'         => $kondisi,
+                'denda_terlambat' => $dendaTerlambat,
+                'denda_kondisi'   => $dendaKondisi,
+                'total_denda'     => $totalDenda,
+                'id'              => $detailId,
+            ]);
+
+            if ($kondisi === 'hilang') {
+                $updStok = $pdo->prepare('UPDATE buku SET stok_total = stok_total - 1 WHERE id = :bid AND stok_total > 0');
+            } else {
+                $updStok = $pdo->prepare('UPDATE buku SET stok_tersedia = stok_tersedia + 1 WHERE id = :bid AND stok_tersedia < stok_total');
+            }
+            $updStok->execute(['bid' => (int) $item['buku_id']]);
+            if ($updStok->rowCount() !== 1) {
+                throw new RuntimeException('Gagal memperbarui stok buku ID ' . $item['buku_id']);
+            }
+
+            $sisaStmt = $pdo->prepare("SELECT COUNT(*) FROM detail_peminjaman WHERE peminjaman_id = :pid AND status = 'dipinjam'");
+            $sisaStmt->execute(['pid' => (int) $item['peminjaman_id']]);
+            $sisaDipinjam = (int) $sisaStmt->fetchColumn();
+
+            if ($sisaDipinjam === 0) {
+                $pdo->prepare("UPDATE peminjaman SET status = 'selesai' WHERE id = :pid")
+                    ->execute(['pid' => (int) $item['peminjaman_id']]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Gagal proses pengembalian: ' . $e->getMessage());
+            set_flash('error', 'Gagal memproses pengembalian buku. Silakan coba lagi.');
+            redirect_to('sirkulasi.php');
+        }
+
+        log_audit(
+            $pdo,
+            'RETURN',
+            'detail_peminjaman',
+            $detailId,
+            'Mengembalikan ' . $item['kode_transaksi'] . ' (' . $item['buku_kode'] . ', kondisi: ' . $kondisi . ', total denda: ' . $totalDenda . ')',
+            $currentUser['id']
+        );
+        $pesan = 'Buku "' . $item['buku_judul'] . '" berhasil dikembalikan (kondisi: ' . $kondisi . '). Total denda: ' . format_rupiah($totalDenda) . '.';
+        set_flash('success', $pesan);
         redirect_to('sirkulasi.php');
     }
 
@@ -435,22 +626,28 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                     <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
                                         <?php foreach ($items as $it): ?>
                                             <?php
+                                            $detailId  = (int) $it['id'];
                                             $isKembali = $it['status'] === 'kembali';
                                             $hariTelat = (int) $it['hari_terlambat'];
+                                            $jmlPerp   = (int) $it['jumlah_perpanjangan'];
                                             $dendaItem = (int) $it['total_denda'];
+                                            $bisaPerp  = !$isKembali && $hariTelat <= 0 && $jmlPerp < $maxPerpanjangan;
                                             ?>
-                                            <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-1 border-bottom">
+                                            <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 border-bottom">
                                                 <div>
                                                     <span class="text-mono text-caption"><?= aman($it['buku_kode']) ?></span>
                                                     <span class="fw-medium"><?= aman($it['buku_judul']) ?></span>
                                                     <div class="text-caption tabular-nums">
                                                         Jatuh tempo: <?= aman(format_tanggal_id((string) $it['tanggal_jatuh_tempo'])) ?>
+                                                        <?php if ($jmlPerp > 0): ?>
+                                                            &middot; Diperpanjang <?= $jmlPerp ?>x
+                                                        <?php endif; ?>
                                                         <?php if ($dendaItem > 0): ?>
                                                             &middot; Denda: <strong class="text-mono"><?= aman(format_rupiah($dendaItem)) ?></strong>
                                                         <?php endif; ?>
                                                     </div>
                                                 </div>
-                                                <div>
+                                                <div class="d-flex flex-wrap align-items-center gap-1">
                                                     <?php if ($isKembali): ?>
                                                         <?php
                                                         $kondisi = (string) ($it['kondisi_kembali'] ?? 'baik');
@@ -458,10 +655,37 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                                         $lBadge  = $kondisi === 'hilang' ? 'Hilang' : ($kondisi === 'rusak' ? 'Rusak' : 'Kembali');
                                                         ?>
                                                         <?= render_status_badge($vBadge, $lBadge) ?>
-                                                    <?php elseif ($hariTelat > 0): ?>
-                                                        <?= render_status_badge('overdue', 'Terlambat (' . $hariTelat . ' hr)') ?>
                                                     <?php else: ?>
-                                                        <?= render_status_badge('borrowed', 'Dipinjam') ?>
+                                                        <?php if ($hariTelat > 0): ?>
+                                                            <?= render_status_badge('overdue', 'Terlambat (' . $hariTelat . ' hr)') ?>
+                                                        <?php else: ?>
+                                                            <?= render_status_badge('borrowed', 'Dipinjam') ?>
+                                                        <?php endif; ?>
+                                                        <?php if ($bisaPerp): ?>
+                                                            <form method="post" action="sirkulasi.php" class="d-inline m-0" data-loading-submit>
+                                                                <?= csrf_field() ?>
+                                                                <input type="hidden" name="action" value="perpanjang">
+                                                                <input type="hidden" name="detail_id" value="<?= $detailId ?>">
+                                                                <button type="submit" class="btn btn-ghost btn-sm" data-loading-text="Memproses...">
+                                                                    <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                                                                    <span>Perpanjang</span>
+                                                                </button>
+                                                            </form>
+                                                        <?php endif; ?>
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-secondary btn-sm"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#kembaliModal"
+                                                            data-detail-id="<?= $detailId ?>"
+                                                            data-kode-trx="<?= aman($trx['kode_transaksi']) ?>"
+                                                            data-buku="<?= aman($it['buku_kode'] . ' — ' . $it['buku_judul']) ?>"
+                                                            data-jatuh-tempo="<?= aman(format_tanggal_id((string) $it['tanggal_jatuh_tempo'])) ?>"
+                                                            data-hari-telat="<?= max(0, $hariTelat) ?>"
+                                                        >
+                                                            <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
+                                                            <span>Kembalikan</span>
+                                                        </button>
                                                     <?php endif; ?>
                                                 </div>
                                             </li>
@@ -568,9 +792,138 @@ require_once __DIR__ . '/../includes/layout_header.php';
     </div>
 </div>
 
+<!-- Modal Pengembalian & Kalkulasi Denda -->
+<div
+    class="modal fade"
+    id="kembaliModal"
+    tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="kembaliModalLabel"
+    aria-hidden="true"
+    data-tarif-hari="<?= $dendaPerHari ?>"
+    data-default-rusak="<?= $dendaRusakDefault ?>"
+    data-default-hilang="<?= $dendaHilangDefault ?>"
+>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="sirkulasi.php" data-loading-submit>
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="kembali">
+                <input type="hidden" name="detail_id" id="kembaliDetailId" value="">
+
+                <div class="modal-header">
+                    <h2 class="h2-section modal-title" id="kembaliModalLabel">Konfirmasi Pengembalian Buku</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup dialog"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="content-surface content-surface--padded mb-3" style="background-color: var(--color-neutral-50);">
+                        <div class="text-caption text-mono" id="kembaliKodeTrx"></div>
+                        <div class="fw-semibold mb-1" id="kembaliBuku"></div>
+                        <div class="text-body-sm tabular-nums">
+                            Jatuh tempo: <span id="kembaliJatuhTempo"></span> &middot;
+                            Keterlambatan: <strong id="kembaliHariTelat">0</strong> hari
+                        </div>
+                        <div class="text-body-sm tabular-nums mt-1">
+                            Denda keterlambatan otomatis: <strong class="text-mono" id="kembaliDendaTelat">Rp 0</strong>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="kembaliKondisi" class="form-label">Kondisi Buku Saat Dikembalikan</label>
+                        <select id="kembaliKondisi" name="kondisi_kembali" class="form-select" required>
+                            <option value="baik">Baik (Stok tersedia +1, denda kondisi Rp 0)</option>
+                            <option value="rusak">Rusak (Stok tersedia +1, dikenai denda rusak)</option>
+                            <option value="hilang">Hilang (Stok total -1, dikenai denda ganti buku)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3 d-none" id="kembaliDendaKondisiWrap">
+                        <label for="kembaliDendaKondisi" class="form-label">Nominal Denda Kondisi (Rp)</label>
+                        <input
+                            type="number"
+                            id="kembaliDendaKondisi"
+                            name="denda_kondisi"
+                            class="form-control text-mono tabular-nums"
+                            min="0"
+                            step="500"
+                            value="0"
+                        >
+                        <div class="text-caption mt-1">Prefill otomatis dari Pengaturan; dapat disesuaikan petugas.</div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-medium">Estimasi Total Denda</span>
+                        <span class="h2-section text-mono tabular-nums mb-0" id="kembaliTotalDenda">Rp 0</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm" data-loading-text="Memproses...">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i>
+                        <span>Konfirmasi Pengembalian</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
 (function () {
     'use strict';
+
+    var formatRp = function (val) {
+        return 'Rp ' + Math.max(0, Math.round(val)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+
+    var kembaliModal = document.getElementById('kembaliModal');
+    if (kembaliModal) {
+        var tarifHari = parseInt(kembaliModal.getAttribute('data-tarif-hari') || '1000', 10);
+        var defaultRusak = parseInt(kembaliModal.getAttribute('data-default-rusak') || '25000', 10);
+        var defaultHilang = parseInt(kembaliModal.getAttribute('data-default-hilang') || '75000', 10);
+        var kondisiSelect = document.getElementById('kembaliKondisi');
+        var dendaKondisiWrap = document.getElementById('kembaliDendaKondisiWrap');
+        var dendaKondisiInput = document.getElementById('kembaliDendaKondisi');
+        var currentDendaTelat = 0;
+
+        var updateTotalPreview = function () {
+            var dk = kondisiSelect.value === 'baik' ? 0 : Math.max(0, parseInt(dendaKondisiInput.value || '0', 10) || 0);
+            document.getElementById('kembaliTotalDenda').textContent = formatRp(currentDendaTelat + dk);
+        };
+
+        kondisiSelect.addEventListener('change', function () {
+            if (kondisiSelect.value === 'baik') {
+                dendaKondisiWrap.classList.add('d-none');
+                dendaKondisiInput.value = '0';
+            } else {
+                dendaKondisiWrap.classList.remove('d-none');
+                dendaKondisiInput.value = kondisiSelect.value === 'hilang' ? String(defaultHilang) : String(defaultRusak);
+            }
+            updateTotalPreview();
+        });
+
+        dendaKondisiInput.addEventListener('input', updateTotalPreview);
+
+        kembaliModal.addEventListener('show.bs.modal', function (event) {
+            var btn = event.relatedTarget;
+            if (!btn) { return; }
+            var hariTelat = parseInt(btn.getAttribute('data-hari-telat') || '0', 10);
+            currentDendaTelat = Math.max(0, hariTelat) * tarifHari;
+
+            document.getElementById('kembaliDetailId').value = btn.getAttribute('data-detail-id') || '';
+            document.getElementById('kembaliKodeTrx').textContent = btn.getAttribute('data-kode-trx') || '';
+            document.getElementById('kembaliBuku').textContent = btn.getAttribute('data-buku') || '';
+            document.getElementById('kembaliJatuhTempo').textContent = btn.getAttribute('data-jatuh-tempo') || '';
+            document.getElementById('kembaliHariTelat').textContent = String(hariTelat);
+            document.getElementById('kembaliDendaTelat').textContent = formatRp(currentDendaTelat);
+
+            kondisiSelect.value = 'baik';
+            dendaKondisiWrap.classList.add('d-none');
+            dendaKondisiInput.value = '0';
+            updateTotalPreview();
+        });
+    }
 
     var container = document.getElementById('bookRowsContainer');
     var addBtn = document.getElementById('btnAddBookRow');
