@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+/vendor/
+
+# Logs & backups
+*.log
+backup_*.sql
+/storage/logs/*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
