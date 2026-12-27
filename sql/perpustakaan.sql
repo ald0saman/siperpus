@@ -57,6 +57,7 @@ CREATE TABLE buku (
     tahun_terbit SMALLINT UNSIGNED NULL,
     kategori_id INT NOT NULL,
     lokasi_rak VARCHAR(50) NOT NULL DEFAULT '',
+    harga INT UNSIGNED NOT NULL DEFAULT 0,
     stok_total INT UNSIGNED NOT NULL DEFAULT 0,
     stok_tersedia INT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -173,19 +174,19 @@ INSERT INTO kategori (id, nama, kode_rak) VALUES
 (5, 'Metodologi Penelitian & Manajemen TI', 'RAK-C1');
 
 -- 3. Buku (12 judul; stok_tersedia konsisten 100% dengan item berstatus dipinjam)
-INSERT INTO buku (id, kode, isbn, judul, penulis, penerbit, tahun_terbit, kategori_id, lokasi_rak, stok_total, stok_tersedia) VALUES
-(1,  'BK-001', '978-602-6232-11-3', 'Pemrograman Web Modern dengan PHP 8 & MySQL', 'Budi Santoso', 'Informatika Press', 2024, 1, 'RAK-A1-01', 5, 5),
-(2,  'BK-002', '978-602-6232-24-3', 'Dasar-Dasar Basis Data Relasional & SQL', 'Siti Aminah', 'Pustaka Teknologi', 2023, 2, 'RAK-A2-01', 4, 3),
-(3,  'BK-003', '978-623-0104-18-9', 'Keamanan Aplikasi Web & Mitigasi OWASP', 'Andi Pratama', 'Media Kode', 2024, 3, 'RAK-B1-01', 4, 3),
-(4,  'BK-004', '978-602-1514-89-4', 'Algoritma, Struktur Data, dan Analisis Kompleksitas', 'Rinaldi Munir', 'Informatika Bandung', 2022, 1, 'RAK-A1-02', 3, 2),
-(5,  'BK-005', '978-623-2091-45-2', 'Perancangan Sistem Informasi Akademik Terintegrasi', 'Jogiyanto Hartono', 'Andi Publisher', 2023, 2, 'RAK-A2-02', 4, 3),
-(6,  'BK-006', '978-623-7131-62-5', 'Jaringan Komputer: TCP/IP, Routing, & Administrasi Server', 'Iwan Sofana', 'Informatika Bandung', 2022, 3, 'RAK-B1-02', 3, 2),
-(7,  'BK-007', '978-623-0109-77-1', 'Pengantar Machine Learning untuk Sains Data', 'Suyanto', 'Informatika Press', 2024, 4, 'RAK-B2-01', 1, 0),
-(8,  'BK-008', '978-602-4449-12-4', 'Deep Learning & Pemrosesan Bahasa Alami', 'Darma Putra', 'Andi Publisher', 2023, 4, 'RAK-B2-02', 3, 3),
-(9,  'BK-009', '978-602-2895-33-6', 'Metodologi Penelitian Sistem Informasi & Skripsi', 'Sugiyono', 'Alfabeta', 2023, 5, 'RAK-C1-01', 5, 4),
-(10, 'BK-010', '978-623-2098-11-6', 'Tata Kelola Teknologi Informasi Berbasis COBIT', 'Richardus Eko Indrajit', 'Pustaka Kampus', 2022, 5, 'RAK-C1-02', 4, 4),
-(11, 'BK-011', '978-623-0112-40-5', 'Rekayasa Perangkat Lunak Berorientasi Objek', 'Rosa A. S. & M. Shalahuddin', 'Informatika Bandung', 2023, 1, 'RAK-A1-03', 3, 3),
-(12, 'BK-012', '978-623-7131-99-1', 'Data Warehouse & Business Intelligence', 'Arief Ramadhan', 'Media Kode', 2024, 2, 'RAK-A2-03', 3, 2);
+INSERT INTO buku (id, kode, isbn, judul, penulis, penerbit, tahun_terbit, kategori_id, lokasi_rak, harga, stok_total, stok_tersedia) VALUES
+(1,  'BK-001', '978-602-6232-11-3', 'Pemrograman Web Modern dengan PHP 8 & MySQL', 'Budi Santoso', 'Informatika Press', 2024, 1, 'RAK-A1-01', 95000, 5, 5),
+(2,  'BK-002', '978-602-6232-24-3', 'Dasar-Dasar Basis Data Relasional & SQL', 'Siti Aminah', 'Pustaka Teknologi', 2023, 2, 'RAK-A2-01', 85000, 4, 3),
+(3,  'BK-003', '978-623-0104-18-9', 'Keamanan Aplikasi Web & Mitigasi OWASP', 'Andi Pratama', 'Media Kode', 2024, 3, 'RAK-B1-01', 110000, 4, 3),
+(4,  'BK-004', '978-602-1514-89-4', 'Algoritma, Struktur Data, dan Analisis Kompleksitas', 'Rinaldi Munir', 'Informatika Bandung', 2022, 1, 'RAK-A1-02', 120000, 3, 2),
+(5,  'BK-005', '978-623-2091-45-2', 'Perancangan Sistem Informasi Akademik Terintegrasi', 'Jogiyanto Hartono', 'Andi Publisher', 2023, 2, 'RAK-A2-02', 90000, 4, 3),
+(6,  'BK-006', '978-623-7131-62-5', 'Jaringan Komputer: TCP/IP, Routing, & Administrasi Server', 'Iwan Sofana', 'Informatika Bandung', 2022, 3, 'RAK-B1-02', 135000, 3, 2),
+(7,  'BK-007', '978-623-0109-77-1', 'Pengantar Machine Learning untuk Sains Data', 'Suyanto', 'Informatika Press', 2024, 4, 'RAK-B2-01', 145000, 1, 0),
+(8,  'BK-008', '978-602-4449-12-4', 'Deep Learning & Pemrosesan Bahasa Alami', 'Darma Putra', 'Andi Publisher', 2023, 4, 'RAK-B2-02', 150000, 3, 3),
+(9,  'BK-009', '978-602-2895-33-6', 'Metodologi Penelitian Sistem Informasi & Skripsi', 'Sugiyono', 'Alfabeta', 2023, 5, 'RAK-C1-01', 80000, 5, 4),
+(10, 'BK-010', '978-623-2098-11-6', 'Tata Kelola Teknologi Informasi Berbasis COBIT', 'Richardus Eko Indrajit', 'Pustaka Kampus', 2022, 5, 'RAK-C1-02', 105000, 4, 4),
+(11, 'BK-011', '978-623-0112-40-5', 'Rekayasa Perangkat Lunak Berorientasi Objek', 'Rosa A. S. & M. Shalahuddin', 'Informatika Bandung', 2023, 1, 'RAK-A1-03', 115000, 3, 3),
+(12, 'BK-012', '978-623-7131-99-1', 'Data Warehouse & Business Intelligence', 'Arief Ramadhan', 'Media Kode', 2024, 2, 'RAK-A2-03', 125000, 3, 2);
 
 -- 4. Anggota (8 mahasiswa: 7 aktif, 1 nonaktif)
 INSERT INTO anggota (id, nomor_anggota, nama, email, telepon, prodi, status) VALUES

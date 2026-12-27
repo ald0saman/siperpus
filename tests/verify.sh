@@ -201,18 +201,27 @@ assert_eq "$(curl -s -b "$COOKIE_ADM" -o /dev/null -w '%{http_code}' --data-urle
 QA_KAT_ID=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT id FROM kategori WHERE nama = '\''QA Verify Kategori'\''")->fetchColumn();')
 [ "$QA_KAT_ID" -gt 0 ] && pass "Kategori QA tersimpan (ID=$QA_KAT_ID)" || fail "Kategori QA tidak ditemukan di DB"
 
-# Create 3 Buku + Validasi stok negatif ditolak
-curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "kode=QA-BK-NEG" --data-urlencode "judul=Buku Negatif" --data-urlencode "penulis=Tester" --data-urlencode "penerbit=QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-00" --data-urlencode "stok_total=-5" "$BASE_URL/buku.php"
+# Create 3 Buku + Validasi stok negatif & harga <= 0 ditolak
+curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "kode=QA-BK-NEG" --data-urlencode "judul=Buku Negatif" --data-urlencode "penulis=Tester" --data-urlencode "penerbit=QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-00" --data-urlencode "harga=50000" --data-urlencode "stok_total=-5" "$BASE_URL/buku.php"
 NEG_CNT=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT COUNT(*) FROM buku WHERE kode = '\''QA-BK-NEG'\''")->fetchColumn();')
 assert_eq "$NEG_CNT" "0" "Validasi buku: stok negatif ditolak"
 
+curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "kode=QA-BK-PRC" --data-urlencode "judul=Buku Harga Nol" --data-urlencode "penulis=Tester" --data-urlencode "penerbit=QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-00" --data-urlencode "harga=0" --data-urlencode "stok_total=1" "$BASE_URL/buku.php"
+PRC_CNT=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT COUNT(*) FROM buku WHERE kode = '\''QA-BK-PRC'\''")->fetchColumn();')
+assert_eq "$PRC_CNT" "0" "Validasi buku: harga <= 0 ditolak"
+
 for idx in 1 2 3; do
-    curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "kode=QA-BK-0$idx" --data-urlencode "isbn=978-000-0000-0$idx-1" --data-urlencode "judul=Buku Uji QA $idx" --data-urlencode "penulis=Penulis QA" --data-urlencode "penerbit=Penerbit QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-0$idx" --data-urlencode "stok_total=2" "$BASE_URL/buku.php"
+    curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "kode=QA-BK-0$idx" --data-urlencode "isbn=978-000-0000-0$idx-1" --data-urlencode "judul=Buku Uji QA $idx" --data-urlencode "penulis=Penulis QA" --data-urlencode "penerbit=Penerbit QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-0$idx" --data-urlencode "harga=85000" --data-urlencode "stok_total=2" "$BASE_URL/buku.php"
 done
 QA_BK1_ID=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT id FROM buku WHERE kode = '\''QA-BK-01'\''")->fetchColumn();')
 QA_BK2_ID=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT id FROM buku WHERE kode = '\''QA-BK-02'\''")->fetchColumn();')
 QA_BK3_ID=$(php -r 'require "config/database.php"; echo (int) $pdo->query("SELECT id FROM buku WHERE kode = '\''QA-BK-03'\''")->fetchColumn();')
 [ "$QA_BK1_ID" -gt 0 ] && [ "$QA_BK2_ID" -gt 0 ] && [ "$QA_BK3_ID" -gt 0 ] && pass "CRUD Buku: 3 buku QA tersimpan" || fail "Gagal membuat 3 buku QA"
+
+# Update harga Buku QA 1
+curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=update" --data-urlencode "id=$QA_BK1_ID" --data-urlencode "kode=QA-BK-01" --data-urlencode "isbn=978-000-0000-01-1" --data-urlencode "judul=Buku Uji QA 1" --data-urlencode "penulis=Penulis QA" --data-urlencode "penerbit=Penerbit QA" --data-urlencode "tahun_terbit=2025" --data-urlencode "kategori_id=$QA_KAT_ID" --data-urlencode "lokasi_rak=RAK-QA-01" --data-urlencode "harga=95000" --data-urlencode "stok_total=2" "$BASE_URL/buku.php"
+UPD_PRC=$(php -r "require 'config/database.php'; echo (int) \$pdo->query('SELECT harga FROM buku WHERE id = $QA_BK1_ID')->fetchColumn();")
+assert_eq "$UPD_PRC" "95000" "CRUD Buku: update harga berhasil"
 
 # Create Anggota
 curl -s -b "$COOKIE_ADM" -o /dev/null --data-urlencode "_csrf_token=$CSRF" --data-urlencode "action=create" --data-urlencode "nomor_anggota=QA9999001" --data-urlencode "nama=Mahasiswa QA Verify" --data-urlencode "email=qa.verify@mahasiswa.ung.ac.id" --data-urlencode "telepon=085200009999" --data-urlencode "prodi=Teknologi Rekayasa Perangkat Lunak" --data-urlencode "status=aktif" "$BASE_URL/anggota.php"
