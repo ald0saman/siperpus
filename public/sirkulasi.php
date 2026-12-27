@@ -14,8 +14,8 @@ $lamaPinjamHari     = max(1, (int) ($settings['lama_pinjam_hari'] ?? 7));
 $maxPinjamBuku      = max(1, (int) ($settings['max_pinjam_buku'] ?? 3));
 $maxPerpanjangan    = max(0, (int) ($settings['max_perpanjangan'] ?? 1));
 $dendaPerHari       = max(0, (int) ($settings['denda_per_hari'] ?? 1000));
-$dendaRusakDefault  = max(0, (int) ($settings['denda_rusak_default'] ?? 25000));
-$dendaHilangDefault = max(0, (int) ($settings['denda_hilang_default'] ?? 75000));
+$persenDendaRusak  = max(0, (int) ($settings['denda_rusak_persen'] ?? 50));
+$persenDendaHilang = max(0, (int) ($settings['denda_hilang_persen'] ?? 100));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_valid_csrf();
@@ -273,14 +273,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $dendaKondisi = 0;
+        $useAutoDenda = false;
         if ($kondisi === 'rusak' || $kondisi === 'hilang') {
             $rawDenda = trim((string) ($_POST['denda_kondisi'] ?? ''));
             if ($rawDenda === '') {
-                $dendaKondisi = $kondisi === 'hilang' ? $dendaHilangDefault : $dendaRusakDefault;
+                $useAutoDenda = true;
             } else {
-                $parsedDenda = filter_var($rawDenda, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+                $parsedDenda = filter_var($rawDenda, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100000000]]);
                 if ($parsedDenda === false) {
-                    set_flash('error', 'Nominal denda kondisi tidak boleh negatif atau tidak valid.');
+                    set_flash('error', 'Nominal denda kondisi tidak valid (harus bilangan bulat >= 0).');
                     redirect_to('sirkulasi.php');
                 }
                 $dendaKondisi = $parsedDenda;
@@ -292,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare(
                 'SELECT dp.id, dp.peminjaman_id, dp.buku_id, dp.tanggal_jatuh_tempo, dp.status,
                         DATEDIFF(CURDATE(), dp.tanggal_jatuh_tempo) AS hari_terlambat,
-                        p.kode_transaksi, b.kode AS buku_kode, b.judul AS buku_judul
+                        p.kode_transaksi, b.kode AS buku_kode, b.judul AS buku_judul, b.harga AS buku_harga
                  FROM detail_peminjaman dp
                  INNER JOIN peminjaman p ON p.id = dp.peminjaman_id
                  INNER JOIN buku b ON b.id = dp.buku_id
@@ -306,6 +307,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->rollBack();
                 set_flash('error', 'Pengembalian ditolak: item tidak ditemukan atau sudah dikembalikan.');
                 redirect_to('sirkulasi.php');
+            }
+
+            if ($useAutoDenda) {
+                $hargaBuku    = max(0, (int) ($item['buku_harga'] ?? 0));
+                $persen       = $kondisi === 'hilang' ? $persenDendaHilang : $persenDendaRusak;
+                $dendaKondisi = (int) round($hargaBuku * ($persen / 100));
             }
 
             // Kunci header transaksi dan baris buku untuk menjaga konsistensi stok dan status header
@@ -456,7 +463,7 @@ if ($transaksiList !== []) {
         "SELECT dp.id, dp.peminjaman_id, dp.tanggal_jatuh_tempo, dp.tanggal_kembali,
                 dp.jumlah_perpanjangan, dp.kondisi_kembali, dp.total_denda, dp.status,
                 DATEDIFF(CURDATE(), dp.tanggal_jatuh_tempo) AS hari_terlambat,
-                b.kode AS buku_kode, b.judul AS buku_judul
+                b.kode AS buku_kode, b.judul AS buku_judul, b.harga AS buku_harga
          FROM detail_peminjaman dp
          INNER JOIN buku b ON b.id = dp.buku_id
          WHERE dp.peminjaman_id IN ($placeholders)
@@ -682,6 +689,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                                             data-buku="<?= aman($it['buku_kode'] . ' — ' . $it['buku_judul']) ?>"
                                                             data-jatuh-tempo="<?= aman(format_tanggal_id((string) $it['tanggal_jatuh_tempo'])) ?>"
                                                             data-hari-telat="<?= max(0, $hariTelat) ?>"
+                                                            data-harga-buku="<?= (int) $it['buku_harga'] ?>"
                                                         >
                                                             <i class="bi bi-arrow-return-left" aria-hidden="true"></i>
                                                             <span>Kembalikan</span>
@@ -802,8 +810,8 @@ require_once __DIR__ . '/../includes/layout_header.php';
     aria-labelledby="kembaliModalLabel"
     aria-hidden="true"
     data-tarif-hari="<?= $dendaPerHari ?>"
-    data-default-rusak="<?= $dendaRusakDefault ?>"
-    data-default-hilang="<?= $dendaHilangDefault ?>"
+    data-persen-rusak="<?= $persenDendaRusak ?>"
+    data-persen-hilang="<?= $persenDendaHilang ?>"
 >
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -825,7 +833,8 @@ require_once __DIR__ . '/../includes/layout_header.php';
                             Keterlambatan: <strong id="kembaliHariTelat">0</strong> hari
                         </div>
                         <div class="text-body-sm tabular-nums mt-1">
-                            Denda keterlambatan otomatis: <strong class="text-mono" id="kembaliDendaTelat">Rp 0</strong>
+                            Harga buku: <strong class="text-mono" id="kembaliHargaBuku">Rp 0</strong> &middot;
+                            Denda terlambat otomatis: <strong class="text-mono" id="kembaliDendaTelat">Rp 0</strong>
                         </div>
                     </div>
 
@@ -846,10 +855,11 @@ require_once __DIR__ . '/../includes/layout_header.php';
                             name="denda_kondisi"
                             class="form-control text-mono tabular-nums"
                             min="0"
-                            step="500"
+                            max="100000000"
+                            step="1"
                             value="0"
                         >
-                        <div class="text-caption mt-1">Prefill otomatis dari Pengaturan; dapat disesuaikan petugas.</div>
+                        <div class="text-caption mt-1">Prefill otomatis (persentase &times; harga buku); dapat disesuaikan petugas.</div>
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
@@ -880,12 +890,13 @@ require_once __DIR__ . '/../includes/layout_header.php';
     var kembaliModal = document.getElementById('kembaliModal');
     if (kembaliModal) {
         var tarifHari = parseInt(kembaliModal.getAttribute('data-tarif-hari') || '1000', 10);
-        var defaultRusak = parseInt(kembaliModal.getAttribute('data-default-rusak') || '25000', 10);
-        var defaultHilang = parseInt(kembaliModal.getAttribute('data-default-hilang') || '75000', 10);
+        var persenRusak = parseInt(kembaliModal.getAttribute('data-persen-rusak') || '50', 10);
+        var persenHilang = parseInt(kembaliModal.getAttribute('data-persen-hilang') || '100', 10);
         var kondisiSelect = document.getElementById('kembaliKondisi');
         var dendaKondisiWrap = document.getElementById('kembaliDendaKondisiWrap');
         var dendaKondisiInput = document.getElementById('kembaliDendaKondisi');
         var currentDendaTelat = 0;
+        var currentHargaBuku = 0;
 
         var updateTotalPreview = function () {
             var dk = kondisiSelect.value === 'baik' ? 0 : Math.max(0, parseInt(dendaKondisiInput.value || '0', 10) || 0);
@@ -898,7 +909,8 @@ require_once __DIR__ . '/../includes/layout_header.php';
                 dendaKondisiInput.value = '0';
             } else {
                 dendaKondisiWrap.classList.remove('d-none');
-                dendaKondisiInput.value = kondisiSelect.value === 'hilang' ? String(defaultHilang) : String(defaultRusak);
+                var persen = kondisiSelect.value === 'hilang' ? persenHilang : persenRusak;
+                dendaKondisiInput.value = String(Math.round(currentHargaBuku * (persen / 100)));
             }
             updateTotalPreview();
         });
@@ -910,12 +922,14 @@ require_once __DIR__ . '/../includes/layout_header.php';
             if (!btn) { return; }
             var hariTelat = parseInt(btn.getAttribute('data-hari-telat') || '0', 10);
             currentDendaTelat = Math.max(0, hariTelat) * tarifHari;
+            currentHargaBuku = Math.max(0, parseInt(btn.getAttribute('data-harga-buku') || '0', 10) || 0);
 
             document.getElementById('kembaliDetailId').value = btn.getAttribute('data-detail-id') || '';
             document.getElementById('kembaliKodeTrx').textContent = btn.getAttribute('data-kode-trx') || '';
             document.getElementById('kembaliBuku').textContent = btn.getAttribute('data-buku') || '';
             document.getElementById('kembaliJatuhTempo').textContent = btn.getAttribute('data-jatuh-tempo') || '';
             document.getElementById('kembaliHariTelat').textContent = String(hariTelat);
+            document.getElementById('kembaliHargaBuku').textContent = formatRp(currentHargaBuku);
             document.getElementById('kembaliDendaTelat').textContent = formatRp(currentDendaTelat);
 
             kondisiSelect.value = 'baik';
