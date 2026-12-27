@@ -19,8 +19,8 @@ function default_settings(): array
         'max_pinjam_buku'      => '3',
         'max_perpanjangan'     => '1',
         'denda_per_hari'       => '1000',
-        'denda_rusak_default'  => '25000',
-        'denda_hilang_default' => '75000',
+        'denda_rusak_persen'   => '50',
+        'denda_hilang_persen'  => '100',
     ];
 }
 

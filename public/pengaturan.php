@@ -26,8 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'max_pinjam_buku'      => trim((string) ($_POST['max_pinjam_buku'] ?? '')),
         'max_perpanjangan'     => trim((string) ($_POST['max_perpanjangan'] ?? '')),
         'denda_per_hari'       => trim((string) ($_POST['denda_per_hari'] ?? '')),
-        'denda_rusak_default'  => trim((string) ($_POST['denda_rusak_default'] ?? '')),
-        'denda_hilang_default' => trim((string) ($_POST['denda_hilang_default'] ?? '')),
+        'denda_rusak_persen'   => trim((string) ($_POST['denda_rusak_persen'] ?? '')),
+        'denda_hilang_persen'  => trim((string) ($_POST['denda_hilang_persen'] ?? '')),
     ];
 
     $formValues = $input;
@@ -48,9 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'lama_pinjam_hari'     => ['min' => 1, 'max' => 365,      'label' => 'Lama pinjam harus berupa bilangan bulat antara 1 sampai 365 hari.'],
         'max_pinjam_buku'      => ['min' => 1, 'max' => 20,       'label' => 'Maksimal pinjam buku harus berupa bilangan bulat antara 1 sampai 20 buku.'],
         'max_perpanjangan'     => ['min' => 0, 'max' => 10,       'label' => 'Batas perpanjangan harus berupa bilangan bulat antara 0 sampai 10 kali.'],
-        'denda_per_hari'       => ['min' => 0, 'max' => 1000000,  'label' => 'Tarif denda keterlambatan harus berupa angka >= 0 (maksimal Rp 1.000.000).'],
-        'denda_rusak_default'  => ['min' => 0, 'max' => 10000000, 'label' => 'Denda default rusak harus berupa angka >= 0 (maksimal Rp 10.000.000).'],
-        'denda_hilang_default' => ['min' => 0, 'max' => 10000000, 'label' => 'Denda default hilang harus berupa angka >= 0 (maksimal Rp 10.000.000).'],
+        'denda_per_hari'       => ['min' => 0, 'max' => 1000000, 'label' => 'Tarif denda keterlambatan harus berupa angka >= 0 (maksimal Rp 1.000.000).'],
+        'denda_rusak_persen'   => ['min' => 0, 'max' => 500,     'label' => 'Persentase denda rusak harus berupa bilangan bulat antara 0% sampai 500%.'],
+        'denda_hilang_persen'  => ['min' => 0, 'max' => 500,     'label' => 'Persentase denda hilang harus berupa bilangan bulat antara 0% sampai 500%.'],
     ];
 
     $validatedInts = [];
@@ -312,56 +312,56 @@ require_once __DIR__ . '/../includes/layout_header.php';
             </div>
 
             <div class="col-12 col-md-4">
-                <label for="denda_rusak_default" class="form-label">Denda Default Buku Rusak <span class="text-danger">*</span></label>
+                <label for="denda_rusak_persen" class="form-label">Persentase Denda Buku Rusak (%) <span class="text-danger">*</span></label>
                 <div class="input-group">
-                    <span class="input-group-text">Rp</span>
                     <input
                         type="number"
-                        id="denda_rusak_default"
-                        name="denda_rusak_default"
-                        class="form-control text-mono<?= isset($fieldErrors['denda_rusak_default']) ? ' is-invalid' : '' ?>"
-                        value="<?= aman($formValues['denda_rusak_default'] ?? '25000') ?>"
+                        id="denda_rusak_persen"
+                        name="denda_rusak_persen"
+                        class="form-control text-mono<?= isset($fieldErrors['denda_rusak_persen']) ? ' is-invalid' : '' ?>"
+                        value="<?= aman($formValues['denda_rusak_persen'] ?? '50') ?>"
                         min="0"
-                        max="10000000"
+                        max="500"
                         step="1"
                         required
-                        <?= isset($fieldErrors['denda_rusak_default']) ? 'aria-invalid="true" aria-describedby="err-denda_rusak_default"' : 'aria-describedby="help-denda_rusak_default"' ?>
+                        <?= isset($fieldErrors['denda_rusak_persen']) ? 'aria-invalid="true" aria-describedby="err-denda_rusak_persen"' : 'aria-describedby="help-denda_rusak_persen"' ?>
                     >
+                    <span class="input-group-text">%</span>
                 </div>
-                <?php if (isset($fieldErrors['denda_rusak_default'])): ?>
-                    <div id="err-denda_rusak_default" class="invalid-feedback d-flex align-items-center gap-1">
+                <?php if (isset($fieldErrors['denda_rusak_persen'])): ?>
+                    <div id="err-denda_rusak_persen" class="invalid-feedback d-flex align-items-center gap-1">
                         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                        <span><?= aman($fieldErrors['denda_rusak_default']) ?></span>
+                        <span><?= aman($fieldErrors['denda_rusak_persen']) ?></span>
                     </div>
                 <?php else: ?>
-                    <div id="help-denda_rusak_default" class="form-text">Nominal acuan saat buku kembali rusak.</div>
+                    <div id="help-denda_rusak_persen" class="form-text">Persentase dari harga buku saat buku kembali rusak.</div>
                 <?php endif; ?>
             </div>
 
             <div class="col-12 col-md-4">
-                <label for="denda_hilang_default" class="form-label">Denda Default Buku Hilang <span class="text-danger">*</span></label>
+                <label for="denda_hilang_persen" class="form-label">Persentase Denda Buku Hilang (%) <span class="text-danger">*</span></label>
                 <div class="input-group">
-                    <span class="input-group-text">Rp</span>
                     <input
                         type="number"
-                        id="denda_hilang_default"
-                        name="denda_hilang_default"
-                        class="form-control text-mono<?= isset($fieldErrors['denda_hilang_default']) ? ' is-invalid' : '' ?>"
-                        value="<?= aman($formValues['denda_hilang_default'] ?? '75000') ?>"
+                        id="denda_hilang_persen"
+                        name="denda_hilang_persen"
+                        class="form-control text-mono<?= isset($fieldErrors['denda_hilang_persen']) ? ' is-invalid' : '' ?>"
+                        value="<?= aman($formValues['denda_hilang_persen'] ?? '100') ?>"
                         min="0"
-                        max="10000000"
+                        max="500"
                         step="1"
                         required
-                        <?= isset($fieldErrors['denda_hilang_default']) ? 'aria-invalid="true" aria-describedby="err-denda_hilang_default"' : 'aria-describedby="help-denda_hilang_default"' ?>
+                        <?= isset($fieldErrors['denda_hilang_persen']) ? 'aria-invalid="true" aria-describedby="err-denda_hilang_persen"' : 'aria-describedby="help-denda_hilang_persen"' ?>
                     >
+                    <span class="input-group-text">%</span>
                 </div>
-                <?php if (isset($fieldErrors['denda_hilang_default'])): ?>
-                    <div id="err-denda_hilang_default" class="invalid-feedback d-flex align-items-center gap-1">
+                <?php if (isset($fieldErrors['denda_hilang_persen'])): ?>
+                    <div id="err-denda_hilang_persen" class="invalid-feedback d-flex align-items-center gap-1">
                         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-                        <span><?= aman($fieldErrors['denda_hilang_default']) ?></span>
+                        <span><?= aman($fieldErrors['denda_hilang_persen']) ?></span>
                     </div>
                 <?php else: ?>
-                    <div id="help-denda_hilang_default" class="form-text">Nominal acuan saat buku dinyatakan hilang.</div>
+                    <div id="help-denda_hilang_persen" class="form-text">Persentase dari harga buku saat buku dinyatakan hilang.</div>
                 <?php endif; ?>
             </div>
         </div>
