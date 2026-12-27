@@ -250,10 +250,10 @@ curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=perpanja
 EXT_CNT=$(php -r "require 'config/database.php'; echo (int) \$pdo->query('SELECT jumlah_perpanjangan FROM detail_peminjaman WHERE id = $DET1_ID')->fetchColumn();")
 assert_eq "$EXT_CNT" "1" "Sirkulasi: perpanjangan item 1 berhasil"
 
-# Kembali item 1 (baik), item 2 (rusak), item 3 (hilang)
+# Kembali item 1 (baik), item 2 (rusak -> auto 50% dari Rp 85.000 = Rp 42.500), item 3 (hilang -> override manual Rp 90.000)
 curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=kembali" -d "detail_id=$DET1_ID" -d "kondisi_kembali=baik" "$BASE_URL/sirkulasi.php"
-curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=kembali" -d "detail_id=$DET2_ID" -d "kondisi_kembali=rusak" -d "denda_kondisi=25000" "$BASE_URL/sirkulasi.php"
-curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=kembali" -d "detail_id=$DET3_ID" -d "kondisi_kembali=hilang" -d "denda_kondisi=75000" "$BASE_URL/sirkulasi.php"
+curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=kembali" -d "detail_id=$DET2_ID" -d "kondisi_kembali=rusak" "$BASE_URL/sirkulasi.php"
+curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=kembali" -d "detail_id=$DET3_ID" -d "kondisi_kembali=hilang" -d "denda_kondisi=90000" "$BASE_URL/sirkulasi.php"
 
 FINAL_STATE=$(php -r "
     require 'config/database.php';
@@ -261,10 +261,12 @@ FINAL_STATE=$(php -r "
     \$b2 = \$pdo->query('SELECT stok_total, stok_tersedia FROM buku WHERE id = $QA_BK2_ID')->fetch();
     \$b3 = \$pdo->query('SELECT stok_total, stok_tersedia FROM buku WHERE id = $QA_BK3_ID')->fetch();
     \$hdr = \$pdo->query('SELECT status FROM peminjaman WHERE id = $QA_PINJAM_ID')->fetchColumn();
+    \$d2 = \$pdo->query('SELECT denda_kondisi FROM detail_peminjaman WHERE id = $DET2_ID')->fetchColumn();
+    \$d3 = \$pdo->query('SELECT denda_kondisi FROM detail_peminjaman WHERE id = $DET3_ID')->fetchColumn();
     \$fines = \$pdo->query('SELECT SUM(total_denda) FROM detail_peminjaman WHERE peminjaman_id = $QA_PINJAM_ID')->fetchColumn();
-    echo \$b1['stok_total'].'/'.\$b1['stok_tersedia'].','.\$b2['stok_total'].'/'.\$b2['stok_tersedia'].','.\$b3['stok_total'].'/'.\$b3['stok_tersedia'].','.\$hdr.','.\$fines;
+    echo \$b1['stok_total'].'/'.\$b1['stok_tersedia'].','.\$b2['stok_total'].'/'.\$b2['stok_tersedia'].','.\$b3['stok_total'].'/'.\$b3['stok_tersedia'].','.\$hdr.','.\$d2.','.\$d3.','.\$fines;
 ")
-assert_eq "$FINAL_STATE" "2/2,2/2,1/1,selesai,100000" "Integritas stok (baik/rusak/hilang), auto-close header, & total denda Rp 100.000"
+assert_eq "$FINAL_STATE" "2/2,2/2,1/1,selesai,42500,90000,132500" "Integritas stok (baik/rusak/hilang), denda persen & override, auto-close, total Rp 132.500"
 
 echo "=== 6. 5 Dokumen PDF Dompdf & Performa SLO ==="
 check_pdf() {
