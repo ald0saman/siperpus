@@ -208,8 +208,8 @@ INSERT INTO pengaturan (kunci, nilai) VALUES
 ('max_pinjam_buku', '3'),
 ('max_perpanjangan', '1'),
 ('denda_per_hari', '1000'),
-('denda_rusak_default', '25000'),
-('denda_hilang_default', '75000');
+('denda_rusak_persen', '50'),
+('denda_hilang_persen', '100');
 
 -- 6. Peminjaman (18 transaksi multi-buku lintas tahun 2025-2026 dan lintas 12 bulan)
 INSERT INTO peminjaman (id, kode_transaksi, anggota_id, petugas_id, tanggal_pinjam, status, catatan, created_at) VALUES

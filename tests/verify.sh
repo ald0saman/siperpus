@@ -306,9 +306,49 @@ assert_eq "$(curl -s -b "$COOKIE_ADM" -o /dev/null -w '%{http_code}' \
     --data-urlencode "max_pinjam_buku=3" \
     --data-urlencode "max_perpanjangan=1" \
     --data-urlencode "denda_per_hari=-100" \
-    --data-urlencode "denda_rusak_default=25000" \
-    --data-urlencode "denda_hilang_default=75000" \
+    --data-urlencode "denda_rusak_persen=50" \
+    --data-urlencode "denda_hilang_persen=100" \
     "$BASE_URL/pengaturan.php")" "422" "Pengaturan: denda negatif ditolak -> 422"
+
+assert_eq "$(curl -s -b "$COOKIE_ADM" -o /dev/null -w '%{http_code}' \
+    --data-urlencode "_csrf_token=$CSRF" \
+    --data-urlencode "nama_perpustakaan=Test" \
+    --data-urlencode "alamat_perpustakaan=Test" \
+    --data-urlencode "kepala_perpustakaan=Test" \
+    --data-urlencode "lama_pinjam_hari=7" \
+    --data-urlencode "max_pinjam_buku=3" \
+    --data-urlencode "max_perpanjangan=1" \
+    --data-urlencode "denda_per_hari=1000" \
+    --data-urlencode "denda_rusak_persen=12.5" \
+    --data-urlencode "denda_hilang_persen=-10" \
+    "$BASE_URL/pengaturan.php")" "422" "Pengaturan: persentase desimal/negatif ditolak -> 422"
+
+assert_eq "$(curl -s -b "$COOKIE_ADM" -o /dev/null -w '%{http_code}' \
+    --data-urlencode "_csrf_token=$CSRF" \
+    --data-urlencode "nama_perpustakaan=Ruang Baca Program Studi Teknologi Rekayasa Perangkat Lunak UNG" \
+    --data-urlencode "alamat_perpustakaan=Jl. Prof. Dr. Ing. B. J. Habibie, Tilongkabila, Bone Bolango, Gorontalo" \
+    --data-urlencode "kepala_perpustakaan=Dr. Moh. Hidayat Koniyo, S.T., M.Kom." \
+    --data-urlencode "lama_pinjam_hari=7" \
+    --data-urlencode "max_pinjam_buku=3" \
+    --data-urlencode "max_perpanjangan=1" \
+    --data-urlencode "denda_per_hari=1000" \
+    --data-urlencode "denda_rusak_persen=50" \
+    --data-urlencode "denda_hilang_persen=150" \
+    "$BASE_URL/pengaturan.php")" "303" "Pengaturan: simpan persentase (>100%) berhasil -> 303"
+
+# Kembalikan default denda_hilang_persen=100 agar konsisten
+curl -s -b "$COOKIE_ADM" -o /dev/null \
+    --data-urlencode "_csrf_token=$CSRF" \
+    --data-urlencode "nama_perpustakaan=Ruang Baca Program Studi Teknologi Rekayasa Perangkat Lunak UNG" \
+    --data-urlencode "alamat_perpustakaan=Jl. Prof. Dr. Ing. B. J. Habibie, Tilongkabila, Bone Bolango, Gorontalo" \
+    --data-urlencode "kepala_perpustakaan=Dr. Moh. Hidayat Koniyo, S.T., M.Kom." \
+    --data-urlencode "lama_pinjam_hari=7" \
+    --data-urlencode "max_pinjam_buku=3" \
+    --data-urlencode "max_perpanjangan=1" \
+    --data-urlencode "denda_per_hari=1000" \
+    --data-urlencode "denda_rusak_persen=50" \
+    --data-urlencode "denda_hilang_persen=100" \
+    "$BASE_URL/pengaturan.php"
 
 curl -s -b "$COOKIE_ADM" -o /dev/null -d "_csrf_token=$CSRF" -d "action=toggle_status" -d "id=$QA_ADMIN_ID" "$BASE_URL/petugas.php"
 ADM_ACTIVE=$(php -r "require 'config/database.php'; echo (int) \$pdo->query('SELECT is_active FROM users WHERE id = $QA_ADMIN_ID')->fetchColumn();")
