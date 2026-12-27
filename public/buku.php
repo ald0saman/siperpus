@@ -23,6 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tahunRaw    = trim((string) ($_POST['tahun_terbit'] ?? ''));
         $kategoriId  = filter_var($_POST['kategori_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['default' => 0, 'min_range' => 0]]);
         $lokasiRak   = trim((string) ($_POST['lokasi_rak'] ?? ''));
+        $hargaRaw    = $_POST['harga'] ?? null;
+        $harga       = filter_var($hargaRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000000]]);
         $stokRaw     = $_POST['stok_total'] ?? null;
         $stokTotal   = filter_var($stokRaw, FILTER_VALIDATE_INT);
 
@@ -50,6 +52,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect_to('buku.php');
         }
 
+        if ($harga === false) {
+            set_flash('error', 'Harga buku wajib diisi dan harus berupa bilangan bulat antara 1 sampai 100.000.000.');
+            redirect_to('buku.php');
+        }
+
         if ($stokTotal === false || $stokTotal < 0) {
             set_flash('error', 'Stok total tidak boleh bernilai negatif.');
             redirect_to('buku.php');
@@ -73,8 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->beginTransaction();
             try {
                 $ins = $pdo->prepare(
-                    'INSERT INTO buku (kode, isbn, judul, penulis, penerbit, tahun_terbit, kategori_id, lokasi_rak, stok_total, stok_tersedia)
-                     VALUES (:kode, :isbn, :judul, :penulis, :penerbit, :tahun_terbit, :kategori_id, :lokasi_rak, :stok_total, :stok_tersedia)'
+                    'INSERT INTO buku (kode, isbn, judul, penulis, penerbit, tahun_terbit, kategori_id, lokasi_rak, harga, stok_total, stok_tersedia)
+                     VALUES (:kode, :isbn, :judul, :penulis, :penerbit, :tahun_terbit, :kategori_id, :lokasi_rak, :harga, :stok_total, :stok_tersedia)'
                 );
                 $ins->execute([
                     'kode'          => $kode,
@@ -85,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'tahun_terbit'  => $tahunTerbit,
                     'kategori_id'   => $kategoriId,
                     'lokasi_rak'    => $lokasiRak,
+                    'harga'         => $harga,
                     'stok_total'    => $stokTotal,
                     'stok_tersedia' => $stokTotal,
                 ]);
@@ -99,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect_to('buku.php');
             }
 
-            log_audit($pdo, 'CREATE', 'buku', $newId, 'Menambahkan buku ' . $kode . ' - ' . $judul . ' (stok: ' . $stokTotal . ')', $currentUser['id']);
+            log_audit($pdo, 'CREATE', 'buku', $newId, 'Menambahkan buku ' . $kode . ' - ' . $judul . ' (harga: ' . $harga . ', stok: ' . $stokTotal . ')', $currentUser['id']);
             set_flash('success', 'Data buku berhasil disimpan.');
             redirect_to('buku.php');
         }
@@ -150,6 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      tahun_terbit = :tahun_terbit,
                      kategori_id = :kategori_id,
                      lokasi_rak = :lokasi_rak,
+                     harga = :harga,
                      stok_total = :stok_total,
                      stok_tersedia = :stok_tersedia
                  WHERE id = :id'
@@ -163,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'tahun_terbit'  => $tahunTerbit,
                 'kategori_id'   => $kategoriId,
                 'lokasi_rak'    => $lokasiRak,
+                'harga'         => $harga,
                 'stok_total'    => $stokTotal,
                 'stok_tersedia' => $stokTersediaBaru,
                 'id'            => $id,
@@ -177,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect_to('buku.php');
         }
 
-        log_audit($pdo, 'UPDATE', 'buku', $id, 'Memperbarui buku ' . $kode . ' - ' . $judul . ' (stok total: ' . $stokTotal . ')', $currentUser['id']);
+        log_audit($pdo, 'UPDATE', 'buku', $id, 'Memperbarui buku ' . $kode . ' - ' . $judul . ' (harga: ' . $harga . ', stok total: ' . $stokTotal . ')', $currentUser['id']);
         set_flash('success', 'Data buku berhasil diperbarui.');
         redirect_to('buku.php');
     }
@@ -276,7 +286,7 @@ $page       = min($page, $totalPages);
 $offset     = ($page - 1) * $perPage;
 
 $dataSql = "SELECT b.id, b.kode, b.isbn, b.judul, b.penulis, b.penerbit, b.tahun_terbit,
-                   b.kategori_id, b.lokasi_rak, b.stok_total, b.stok_tersedia,
+                   b.kategori_id, b.lokasi_rak, b.harga, b.stok_total, b.stok_tersedia,
                    k.nama AS kategori_nama
             FROM buku b
             INNER JOIN kategori k ON k.id = b.kategori_id
@@ -389,6 +399,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
                             <th scope="col">Kode</th>
                             <th scope="col">Judul &amp; Penulis</th>
                             <th scope="col" class="d-none d-md-table-cell">Kategori &amp; Rak</th>
+                            <th scope="col" class="d-none d-lg-table-cell">Harga</th>
                             <th scope="col">Stok</th>
                             <th scope="col" class="text-end">Aksi</th>
                         </tr>
@@ -420,6 +431,9 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                     <div><?= aman($buku['kategori_nama']) ?></div>
                                     <div class="text-caption text-mono"><?= aman($buku['lokasi_rak'] !== '' ? $buku['lokasi_rak'] : '-') ?></div>
                                 </td>
+                                <td class="d-none d-lg-table-cell text-mono tabular-nums">
+                                    <?= aman(format_rupiah((int) $buku['harga'])) ?>
+                                </td>
                                 <td class="tabular-nums">
                                     <div class="mb-1">
                                         <?php if ($tersedia > 0): ?>
@@ -447,6 +461,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                             data-tahun="<?= $buku['tahun_terbit'] !== null ? (int) $buku['tahun_terbit'] : '' ?>"
                                             data-kategori-id="<?= (int) $buku['kategori_id'] ?>"
                                             data-lokasi-rak="<?= aman($buku['lokasi_rak']) ?>"
+                                            data-harga="<?= (int) $buku['harga'] ?>"
                                             data-stok-total="<?= $total ?>"
                                             aria-label="Ubah buku <?= aman($buku['judul']) ?>"
                                         >
@@ -527,7 +542,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
                             <label for="bukuPenerbit" class="form-label">Penerbit</label>
                             <input type="text" id="bukuPenerbit" name="penerbit" class="form-control" maxlength="120">
                         </div>
-                        <div class="col-12 col-md-5">
+                        <div class="col-12 col-md-6">
                             <label for="bukuKategori" class="form-label">Kategori</label>
                             <select id="bukuKategori" name="kategori_id" class="form-select" required>
                                 <option value="">Pilih Kategori</option>
@@ -536,11 +551,15 @@ require_once __DIR__ . '/../includes/layout_header.php';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-12 col-md-4">
+                        <div class="col-12 col-md-6">
                             <label for="bukuRak" class="form-label">Lokasi Rak</label>
                             <input type="text" id="bukuRak" name="lokasi_rak" class="form-control text-mono" maxlength="50" placeholder="RAK-A1-04">
                         </div>
-                        <div class="col-12 col-md-3">
+                        <div class="col-12 col-md-6">
+                            <label for="bukuHarga" class="form-label">Harga Buku (Rp)</label>
+                            <input type="number" id="bukuHarga" name="harga" class="form-control text-mono tabular-nums" required min="1" max="100000000" step="1" placeholder="75000">
+                        </div>
+                        <div class="col-12 col-md-6">
                             <label for="bukuStok" class="form-label">Stok Total</label>
                             <input type="number" id="bukuStok" name="stok_total" class="form-control tabular-nums" required min="0" value="1">
                         </div>
@@ -609,6 +628,7 @@ require_once __DIR__ . '/../includes/layout_header.php';
             document.getElementById('bukuTahun').value = mode === 'update' ? (btn.getAttribute('data-tahun') || '') : '';
             document.getElementById('bukuKategori').value = mode === 'update' ? (btn.getAttribute('data-kategori-id') || '') : '';
             document.getElementById('bukuRak').value = mode === 'update' ? (btn.getAttribute('data-lokasi-rak') || '') : '';
+            document.getElementById('bukuHarga').value = mode === 'update' ? (btn.getAttribute('data-harga') || '') : '';
             document.getElementById('bukuStok').value = mode === 'update' ? (btn.getAttribute('data-stok-total') || '0') : '1';
         });
     }
